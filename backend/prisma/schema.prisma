@@ -1,0 +1,229 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("user")
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Project Management
+  projects      Project[]
+  createdTasks  Task[]     @relation("TaskReporter")
+  assignedTasks Task[]     @relation("TaskAssignee")
+  timeLogs      TimeLog[]
+  comments      Comment[]
+  
+  // CRM
+  clients Client[]
+  orders  Order[]
+  deals   Deal[]
+  
+  teamMembers TeamMember[]
+  attachments Attachment[]
+}
+
+model Project {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  key         String   @unique
+  status      String   @default("active")
+  startDate   DateTime?
+  endDate     DateTime?
+  createdAt   DateTime @default(now())
+  
+  userId    Int
+  user      User    @relation(fields: [userId], references: [id])
+  
+  tasks   Task[]
+  boards  Board[]
+  teams   Team[]
+  clients Client[]
+}
+
+model Board {
+  id        Int      @id @default(autoincrement())
+  name      String
+  type      String   @default("kanban")
+  config    String?  // JSON as string for SQLite compatibility
+  
+  projectId Int
+  project   Project @relation(fields: [projectId], references: [id])
+  
+  columns Column[]
+}
+
+model Column {
+  id      Int    @id @default(autoincrement())
+  name    String
+  status  String
+  order   Int
+  color   String?
+  
+  boardId Int
+  board   Board @relation(fields: [boardId], references: [id])
+  
+  tasks Task[]
+}
+
+model Task {
+  id          Int       @id @default(autoincrement())
+  key         String
+  title       String
+  description String?
+  type        String    @default("task")
+  status      String    @default("todo")
+  priority    String    @default("medium")
+  estimate    Int?
+  timeSpent   Int       @default(0)
+  dueDate     DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  projectId  Int
+  project    Project @relation(fields: [projectId], references: [id])
+  columnId   Int?
+  column     Column?  @relation(fields: [columnId], references: [id])
+  assigneeId Int?
+  assignee   User?    @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  reporterId Int
+  reporter   User     @relation("TaskReporter", fields: [reporterId], references: [id])
+  
+  clientId Int?
+  client   Client? @relation(fields: [clientId], references: [id])
+  dealId   Int?
+  deal     Deal?   @relation(fields: [dealId], references: [id])
+  
+  comments    Comment[]
+  timeLogs    TimeLog[]
+  attachments Attachment[]
+}
+
+model TimeLog {
+  id        Int      @id @default(autoincrement())
+  hours     Float
+  comment   String?
+  date      DateTime @default(now())
+  
+  taskId Int
+  task   Task @relation(fields: [taskId], references: [id])
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+}
+
+model Comment {
+  id        Int      @id @default(autoincrement())
+  content   String
+  createdAt DateTime @default(now())
+  
+  taskId Int
+  task   Task @relation(fields: [taskId], references: [id])
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+}
+
+model Team {
+  id        Int      @id @default(autoincrement())
+  name      String
+  createdAt DateTime @default(now())
+  
+  projectId Int
+  project   Project @relation(fields: [projectId], references: [id])
+  
+  members TeamMember[]
+}
+
+model TeamMember {
+  id     Int    @id @default(autoincrement())
+  role   String @default("member")
+  
+  teamId Int
+  team   Team @relation(fields: [teamId], references: [id])
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+}
+
+model Client {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String?
+  phone     String?
+  company   String?
+  status    String   @default("active")
+  source    String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId    Int
+  user      User @relation(fields: [userId], references: [id])
+  
+  projectId Int?
+  project   Project? @relation(fields: [projectId], references: [id])
+  
+  deals  Deal[]
+  orders Order[]
+  tasks  Task[]
+}
+
+model Deal {
+  id             Int      @id @default(autoincrement())
+  title          String
+  description    String?
+  amount         Float
+  stage          String
+  probability    Int      @default(0)
+  expectedClose  DateTime?
+  closedAt       DateTime?
+  status         String   @default("active")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  clientId Int
+  client   Client @relation(fields: [clientId], references: [id])
+  userId   Int
+  user     User   @relation(fields: [userId], references: [id])
+  
+  tasks Task[]
+}
+
+model Order {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?
+  amount      Float
+  status      String   @default("pending")
+  deadline    DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  clientId Int
+  client   Client @relation(fields: [clientId], references: [id])
+  userId   Int
+  user     User   @relation(fields: [userId], references: [id])
+}
+
+model Attachment {
+  id        Int      @id @default(autoincrement())
+  filename  String
+  url       String
+  type      String
+  size      Int
+  createdAt DateTime @default(now())
+  
+  taskId Int
+  task   Task @relation(fields: [taskId], references: [id])
+  uploadedById Int
+  uploadedBy User @relation(fields: [uploadedById], references: [id])
+}
